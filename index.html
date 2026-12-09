@@ -222,9 +222,7 @@ let syncTimer = null;
 const BASE_AM=[
   {name:'対応者（〜11時）', allMembers:true},
   {name:'もう1泊関連対応一括', base:{0:['嶋田'],1:['小島'],2:['嶋田'],3:['小島'],4:['嶋田'],5:['本部担当者'],6:['本部担当者']}},
-  {name:'予約コード発送（楽天・Airbnb）', highlight:true, base:{0:['ガー'],1:['嶋田'],2:['タム'],3:['タム'],4:['ガー'],5:['タム'],6:['太田']}},
-  {name:'騒音注意送信（楽天）', base:{0:['ガー'],1:['タム'],2:['タム'],3:['タム'],4:['ガー'],5:['タム'],6:['太田']}},
-  {name:'アップグレード送信', base:{0:['ガー'],1:['タム'],2:['タム'],3:['タム'],4:['ガー'],5:['タム'],6:['タム']}},
+  {name:'予約コード発送・騒音注意・アップグレード', highlight:true, base:{0:['ガー'],1:['嶋田'],2:['タム'],3:['タム'],4:['ガー'],5:['タム'],6:['太田']}},
   {name:'Airbnbメッセージ確認・対応', base:{0:['小島','嶋田'],1:['小島','嶋田'],2:['小島','嶋田'],3:['小島','嶋田'],4:['嶋田','ガー'],5:['ガー'],6:['ガー']}},
   {name:'Booking当日メッセージ確認・対応', base:{0:['小島','嶋田'],1:['小島','嶋田'],2:['小島','嶋田'],3:['小島','嶋田'],4:['嶋田','タム'],5:['ガー','タム'],6:['ガー','タム']}},
   {name:'カスタマメール確認', base:{0:['小島'],1:['嶋田'],2:['小島'],3:['嶋田'],4:['嶋田'],5:['本部担当者'],6:['本部担当者']}},
@@ -234,7 +232,6 @@ const BASE_AM=[
 const BASE_PM=[
   {name:'対応者（16〜18時）', allMembers:true},
   {name:'もう1泊リスト送信', base:{0:['岩田'],1:['岩田'],2:['岩田'],3:['岩田'],4:['岩田'],5:['岩田'],6:['岩田']}},
-  {name:'Booking漏れ確認', highlight:true, linked:'am', base:{0:['岩田'],1:['岩田'],2:['岩田'],3:['岩田'],4:['タム'],5:['ガー'],6:['岩田']}},
   {name:'Airbnbメッセージ確認・対応', base:{0:['岩田'],1:['岩田'],2:['岩田'],3:['岩田'],4:['ガー','タム'],5:['ガー','タム'],6:['岩田']}},
   {name:'Bookingメッセージ確認・対応', base:{0:['ガー'],1:['タム','岩田'],2:['タム','岩田'],3:['タム','岩田'],4:['ガー','タム'],5:['ガー','タム'],6:['ガー','タム','岩田']}},
   {name:'カスタマメール確認・対応', base:{0:['岩田'],1:['岩田'],2:['岩田'],3:['岩田'],4:['ガー'],5:['山中'],6:['太田']}},
@@ -655,9 +652,21 @@ function applyCellModal(){
   const k=`${cellModal.daykey}_${cellModal.period}_${cellModal.tidx}`;
   overrides[k]=new Set(cellModal.current);
 
-  // 連動：Booking漏れ確認で担当者が入ったら反対の時間帯を空にする
   const tasks=cellModal.period==='am'?BASE_AM:BASE_PM;
   const task=tasks[cellModal.tidx];
+
+  // 連動：グループリーダーが変更されたら同グループのフォロワーも同じ担当者にする
+  if(task.groupLeader){
+    tasks.forEach((t,tidx)=>{
+      if(t.groupFollow===task.groupLeader){
+        const fk=`${cellModal.daykey}_${cellModal.period}_${tidx}`;
+        overrides[fk]=new Set(cellModal.current);
+        pushOverrideToGAS(fk,overrides[fk]);
+      }
+    });
+  }
+
+  // 連動：Booking漏れ確認で担当者が入ったら反対の時間帯を空にする
   if(task.linked && cellModal.current.size>0){
     const otherPeriod=task.linked;
     const otherTasks=otherPeriod==='am'?BASE_AM:BASE_PM;
