@@ -50,12 +50,12 @@ h2{font-size:18px;font-weight:500}
 .ptab.active{background:#1a1a1a;color:#fff;border-color:transparent}
 .cal-wrap{overflow-x:auto;margin-top:.75rem}
 .cal-grid{display:grid;grid-template-columns:200px repeat(7,minmax(100px,1fr));gap:1px;background:#bbb;border:1px solid #bbb;border-radius:12px;overflow:hidden;min-width:900px}
-.cc{background:#fff;padding:6px 5px;min-height:36px}
+.cc{background:#fff;padding:6px 5px;min-height:36px;border-bottom:1px solid #e0e0e0}
 .cc.head{background:#e8e5e0;font-size:13px;font-weight:700;color:#222;text-align:center;padding:8px 4px}
 .cc.head.tcol{color:#185FA5;font-weight:700}
 .cc.wknd{background:#f5f2ed}
 .cc.tlabel{font-size:13px;color:#222;font-weight:600;padding:7px 10px;display:flex;align-items:center;line-height:1.4}
-.cc.tlabel.hl{color:#4A2C00;font-weight:700;background:#FFF8E1}
+.cc.tlabel.hl{color:#222;font-weight:600}
 .chip{display:inline-flex;font-size:13px;font-weight:700;border-radius:4px;padding:3px 8px;margin:2px;cursor:pointer;user-select:none;border:1px solid transparent}
 .chip.on{background:#C2DCF5;color:#082E5A}
 .chip.off-chip{background:transparent;color:#bbb;text-decoration:line-through;border-color:#e0e0e0}
@@ -222,18 +222,18 @@ let syncTimer = null;
 const BASE_AM=[
   {name:'対応者（〜11時）', allMembers:true},
   {name:'もう1泊関連対応一括', base:{0:['嶋田'],1:['小島'],2:['嶋田'],3:['小島'],4:['嶋田'],5:['本部担当者'],6:['本部担当者']}},
-  {name:'予約コード発送・騒音注意・アップグレード', highlight:true, base:{0:['ガー'],1:['嶋田'],2:['タム'],3:['タム'],4:['ガー'],5:['タム'],6:['太田']}},
+  {name:'予約コード発送・騒音注意・アップグレード', base:{0:['ガー'],1:['嶋田'],2:['タム'],3:['タム'],4:['ガー'],5:['タム'],6:['太田']}},
   {name:'Airbnbメッセージ確認・対応', base:{0:['小島','嶋田'],1:['小島','嶋田'],2:['小島','嶋田'],3:['小島','嶋田'],4:['嶋田','ガー'],5:['ガー'],6:['ガー']}},
-  {name:'Booking当日メッセージ確認・対応', base:{0:['小島','嶋田'],1:['小島','嶋田'],2:['小島','嶋田'],3:['小島','嶋田'],4:['嶋田','タム'],5:['ガー','タム'],6:['ガー','タム']}},
+  {name:'Booking確認・対応', base:{0:['小島','嶋田'],1:['小島','嶋田'],2:['小島','嶋田'],3:['小島','嶋田'],4:['嶋田','タム'],5:['ガー','タム'],6:['ガー','タム']}},
   {name:'カスタマメール確認', base:{0:['小島'],1:['嶋田'],2:['小島'],3:['嶋田'],4:['嶋田'],5:['本部担当者'],6:['本部担当者']}},
   {name:'SVメール確認・対応', base:{0:['小島','嶋田'],1:['小島','嶋田'],2:['小島','嶋田'],3:['小島','嶋田'],4:['タム','ガー'],5:['ガー','タム'],6:['太田','タム']}},
-  {name:'Booking漏れ確認', highlight:true, linked:'pm', base:{0:['岩田'],1:['岩田'],2:['岩田'],3:['岩田'],4:['タム'],5:['ガー'],6:['岩田']}},
+  {name:'Booking漏れ確認', linked:'pm', base:{0:['岩田'],1:['岩田'],2:['岩田'],3:['岩田'],4:['タム'],5:['ガー'],6:['岩田']}},
 ];
 const BASE_PM=[
   {name:'対応者（16〜18時）', allMembers:true},
   {name:'もう1泊リスト送信', base:{0:['岩田'],1:['岩田'],2:['岩田'],3:['岩田'],4:['岩田'],5:['岩田'],6:['岩田']}},
   {name:'Airbnbメッセージ確認・対応', base:{0:['岩田'],1:['岩田'],2:['岩田'],3:['岩田'],4:['ガー','タム'],5:['ガー','タム'],6:['岩田']}},
-  {name:'Bookingメッセージ確認・対応', base:{0:['ガー'],1:['タム','岩田'],2:['タム','岩田'],3:['タム','岩田'],4:['ガー','タム'],5:['ガー','タム'],6:['ガー','タム','岩田']}},
+  {name:'Booking確認・対応', base:{0:['ガー'],1:['タム','岩田'],2:['タム','岩田'],3:['タム','岩田'],4:['ガー','タム'],5:['ガー','タム'],6:['ガー','タム','岩田']}},
   {name:'カスタマメール確認・対応', base:{0:['岩田'],1:['岩田'],2:['岩田'],3:['岩田'],4:['ガー'],5:['山中'],6:['太田']}},
   {name:'SVメール確認・対応', base:{0:['ガー','太田'],1:['タム','岩田'],2:['タム','岩田'],3:['タム','岩田'],4:['ガー','タム'],5:['ガー','タム'],6:['ガー','タム']}},
   {name:'社長直行便確認', base:{0:['ガー'],1:['タム'],2:['タム'],3:['タム'],4:['タム'],5:['タム'],6:['ガー']}},
@@ -699,8 +699,8 @@ function buildExportCalHTML(period,w){
     html+=`<div style="background:${isWeekend?wkndBg:headBg};padding:10px 6px;font-size:16px;font-weight:800;color:${color};text-align:center;line-height:1.6">${DAYS_JP[dow]}<br>${d.getMonth()+1}/${d.getDate()}</div>`;
   });
   tasks.forEach((task,tidx)=>{
-    const labelBg=task.highlight?'#FFF0B3':cellBg;
-    const labelColor=task.highlight?'#4A2C00':'#111';
+    const labelBg=cellBg;
+    const labelColor='#111';
     const labelFs=task.allMembers?'15px':'17px';
     html+=`<div style="background:${labelBg};padding:10px 12px;font-size:${labelFs};font-weight:700;color:${labelColor};display:flex;align-items:center;line-height:1.5;border-top:1px solid #ccc">${task.name}</div>`;
     days.forEach((d,ni)=>{
