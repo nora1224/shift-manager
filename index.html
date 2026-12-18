@@ -219,28 +219,89 @@ let myName = localStorage.getItem('shift_myName') || null;
 let isAdmin = false;
 let syncTimer = null;
 
-const BASE_AM=[
-  {name:'対応者（〜11時）', allMembers:true},
-  {name:'もう1泊関連対応一括', base:{0:['嶋田'],1:['小島'],2:['嶋田'],3:['小島'],4:['嶋田'],5:['本部担当者'],6:['本部担当者']}},
-  {name:'予約コード発送・騒音注意・アップグレード', base:{0:['ガー'],1:['嶋田'],2:['タム'],3:['タム'],4:['ガー'],5:['タム'],6:['太田']}},
-  {name:'Airbnbメッセージ確認・対応', base:{0:['小島','嶋田'],1:['小島','嶋田'],2:['小島','嶋田'],3:['小島','嶋田'],4:['嶋田','ガー'],5:['ガー'],6:['ガー']}},
-  {name:'Booking確認・対応', base:{0:['小島','嶋田'],1:['小島','嶋田'],2:['小島','嶋田'],3:['小島','嶋田'],4:['嶋田','タム'],5:['ガー','タム'],6:['ガー','タム']}},
-  {name:'カスタマメール確認', base:{0:['小島'],1:['嶋田'],2:['小島'],3:['嶋田'],4:['嶋田'],5:['本部担当者'],6:['本部担当者']}},
-  {name:'SVメール確認・対応', base:{0:['小島','嶋田'],1:['小島','嶋田'],2:['小島','嶋田'],3:['小島','嶋田'],4:['タム','ガー'],5:['ガー','タム'],6:['太田','タム']}},
-  {name:'Booking漏れ確認', linked:'pm', base:{0:['岩田'],1:['岩田'],2:['岩田'],3:['岩田'],4:['タム'],5:['ガー'],6:['岩田']}},
-];
-const BASE_PM=[
-  {name:'対応者（16〜18時）', allMembers:true},
-  {name:'もう1泊リスト送信', base:{0:['岩田'],1:['岩田'],2:['岩田'],3:['岩田'],4:['岩田'],5:['岩田'],6:['岩田']}},
-  {name:'Airbnbメッセージ確認・対応', base:{0:['岩田'],1:['岩田'],2:['岩田'],3:['岩田'],4:['ガー','タム'],5:['ガー','タム'],6:['岩田']}},
-  {name:'Booking確認・対応', base:{0:['ガー'],1:['タム','岩田'],2:['タム','岩田'],3:['タム','岩田'],4:['ガー','タム'],5:['ガー','タム'],6:['ガー','タム','岩田']}},
-  {name:'カスタマメール確認・対応', base:{0:['岩田'],1:['岩田'],2:['岩田'],3:['岩田'],4:['ガー'],5:['山中'],6:['太田']}},
-  {name:'SVメール確認・対応', base:{0:['ガー','太田'],1:['タム','岩田'],2:['タム','岩田'],3:['タム','岩田'],4:['ガー','タム'],5:['ガー','タム'],6:['ガー','タム']}},
-  {name:'社長直行便確認', base:{0:['ガー'],1:['タム'],2:['タム'],3:['タム'],4:['タム'],5:['タム'],6:['ガー']}},
-  {name:'当日更新稼働率確認', base:{0:['太田'],1:['太田'],2:['太田'],3:['太田'],4:['ガー'],5:['山中'],6:['太田']}},
-  {name:'SVメール対応漏れ確認（2日前まで）', base:{0:['太田'],1:['太田'],2:['太田'],3:['太田'],4:['ガー'],5:['山中'],6:['太田']}},
-  {name:'全OTA/SVメール 緊急・未対応メッセージ最後確認', base:{0:['太田'],1:['太田'],2:['太田'],3:['太田'],4:['ガー'],5:['山中'],6:['太田']}},
-];
+// ======================================================
+// 担当ルール（動的計算）
+// ni: 0=月,1=火,2=水,3=木,4=金,5=土,6=日
+// w: weekIdx（偶数=嶋田メイン週、奇数=小島メイン週）
+// ======================================================
+
+// 平日メイン担当（週ごと交互）
+function mainAM(w){ return w%2===0?'嶋田':'小島'; }
+function subAM(w){  return w%2===0?'小島':'嶋田'; }
+
+// 平日かどうか
+function isWeekday(ni){ return ni<=4; }
+
+// 午前の単独担当（もう1泊・予約コード・Airbnb・カスタマ）
+// 平日：mainAM、土日：ガー/タム（土=ガー、日=タム）→ いない時太田
+function singleAM(w, ni){
+  if(isWeekday(ni)) return [mainAM(w)];
+  return ni===5?['ガー']:['タム'];
+}
+
+// 午前のBooking/SV（2人）
+// 平日：main+sub、土日：ガー+タム
+function bookingSvAM(w, ni){
+  if(isWeekday(ni)) return [mainAM(w), subAM(w)];
+  return ['ガー','タム'];
+}
+
+// 夕方：岩田がベース、土日はガー/タム
+function iwaBase(ni){
+  if(ni===5) return ['ガー']; // 土
+  if(ni===6) return ['タム']; // 日
+  return ['岩田'];
+}
+
+// 夕方Booking/SV/社長直行便：ガー+タム
+function gaaTamBase(ni){
+  if(isWeekday(ni)) return ['ガー','タム'];
+  if(ni===5) return ['ガー','タム'];
+  return ['ガー','タム'];
+}
+
+// 夕方3つ（稼働率・SVメール対応漏れ・緊急メッセージ）：太田、土日はセン
+function otaBase(ni){
+  if(ni===5||ni===6) return ['セン'];
+  return ['太田'];
+}
+
+// BASE_AM/PM を関数ベースで定義
+function makeBase(fn){
+  const b={};
+  for(let ni=0;ni<7;ni++) b[ni]=fn(ni);
+  return b;
+}
+
+function buildTasks(w){
+  const BASE_AM=[
+    {name:'対応者（〜11時）', allMembers:true},
+    {name:'もう1泊関連対応一括',              base:makeBase(ni=>singleAM(w,ni))},
+    {name:'予約コード発送・騒音注意・アップグレード', base:makeBase(ni=>singleAM(w,ni))},
+    {name:'Airbnbメッセージ確認・対応',         base:makeBase(ni=>singleAM(w,ni))},
+    {name:'Booking確認・対応',                base:makeBase(ni=>bookingSvAM(w,ni))},
+    {name:'カスタマメール確認',                base:makeBase(ni=>singleAM(w,ni))},
+    {name:'SVメール確認・対応',               base:makeBase(ni=>bookingSvAM(w,ni))},
+    {name:'Booking漏れ確認', linked:'pm',     base:makeBase(ni=>isWeekday(ni)?['セン']:(ni===5?['太田']:['太田']))},
+  ];
+  const BASE_PM=[
+    {name:'対応者（16〜18時）', allMembers:true},
+    {name:'もう1泊リスト送信',               base:makeBase(ni=>iwaBase(ni))},
+    {name:'Airbnbメッセージ確認・対応',        base:makeBase(ni=>iwaBase(ni))},
+    {name:'Booking確認・対応',               base:makeBase(ni=>gaaTamBase(ni))},
+    {name:'カスタマメール確認・対応',          base:makeBase(ni=>iwaBase(ni))},
+    {name:'SVメール確認・対応',              base:makeBase(ni=>gaaTamBase(ni))},
+    {name:'社長直行便確認',                  base:makeBase(ni=>gaaTamBase(ni))},
+    {name:'当日更新稼働率確認',              base:makeBase(ni=>otaBase(ni))},
+    {name:'SVメール対応漏れ確認（2日前まで）', base:makeBase(ni=>otaBase(ni))},
+    {name:'全OTA/SVメール 緊急・未対応メッセージ最後確認', base:makeBase(ni=>otaBase(ni))},
+  ];
+  return {BASE_AM, BASE_PM};
+}
+
+// 後方互換用（weekIdx参照前の初期値）
+let BASE_AM=buildTasks(0).BASE_AM;
+let BASE_PM=buildTasks(0).BASE_PM;
 
 const BASE_MON=new Date(2026,3,6);
 function getMonday(w){const d=new Date(BASE_MON);d.setDate(d.getDate()+w*7);return d;}
@@ -547,6 +608,10 @@ function toggleAbsence(daykey,ni,name){
     return;
   }
   absences[daykey].add(name);
+
+  // ガー・タム両方休みの場合→夕方の対象業務を太田+本部担当者に自動切り替え
+  applyGaaTamRule(daykey, ni);
+
   const affected=[];
   ['am','pm'].forEach(period=>{
     const tasks=period==='am'?BASE_AM:BASE_PM;
@@ -561,6 +626,24 @@ function toggleAbsence(daykey,ni,name){
   if(affected.length===0){renderAll();return;}
   if(isAdmin) openSubModal(daykey,ni,name,affected);
   else renderAll();
+}
+
+function applyGaaTamRule(daykey, ni){
+  const gaaAbsent = (absences[daykey]||new Set()).has('ガー');
+  const tamAbsent = (absences[daykey]||new Set()).has('タム');
+  if(!gaaAbsent||!tamAbsent) return; // 両方休みでなければ何もしない
+
+  // 夕方：Booking/SV/社長直行便 → 太田+本部担当者
+  const pmTargets=['Booking確認・対応','SVメール確認・対応','社長直行便確認'];
+  BASE_PM.forEach((task,tidx)=>{
+    if(pmTargets.includes(task.name)){
+      const k=`${daykey}_pm_${tidx}`;
+      if(!overrides[k]){ // まだ手動変更していない場合のみ
+        overrides[k]=new Set(['太田','本部担当者']);
+        pushOverrideToGAS(k,overrides[k]);
+      }
+    }
+  });
 }
 function openSubModal(daykey,ni,name,affected){
   pendingDaykey=daykey;pendingName=name;pendingNi=ni;pendingSubs={};
@@ -908,6 +991,10 @@ function changeWeek(dir){
     }
   }
   weekIdx=n;
+  // weekIdxに応じてBASE_AM/PMを再構築（嶋田/小島の週替わり）
+  const rebuilt=buildTasks(weekIdx);
+  BASE_AM=rebuilt.BASE_AM;
+  BASE_PM=rebuilt.BASE_PM;
   // 新しい週にデフォルト休みを適用（既存データは上書きしない）
   applyDefaultAbsences(n);
   document.getElementById('week-label').textContent=getWeekLabel(weekIdx);
@@ -987,6 +1074,11 @@ if(myName){
 } else {
   setTimeout(()=>showNameSelector(), 500);
 }
+
+// weekIdxに応じてBASE_AM/PMを初期構築
+const initBuilt=buildTasks(weekIdx);
+BASE_AM=initBuilt.BASE_AM;
+BASE_PM=initBuilt.BASE_PM;
 
 // 月を現在の週に合わせる
 const firstDayOfWeek = getWeekDays(weekIdx)[0];
