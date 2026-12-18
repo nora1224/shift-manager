@@ -583,7 +583,83 @@ function getAssigned(daykey,period,tidx,ni){
   const k=`${daykey}_${period}_${tidx}`;
   if(overrides[k])return overrides[k];
   const tasks=period==='am'?BASE_AM:BASE_PM;
-  return new Set(getBaseStaff(tasks[tidx],ni,period));
+  const base=new Set(getBaseStaff(tasks[tidx],ni,period));
+
+  // 自動代替ロジック（overrideなしの場合のみ）
+  const task=tasks[tidx];
+  if(!task||task.allMembers) return base;
+
+  if(period==='am'){
+    // 午前：単独担当（もう1泊・予約コード・Airbnb・カスタマ）の代替
+    // メインが休み → サブ、サブも休み → 太田
+    const singleTasks=['もう1泊関連対応一括','予約コード発送・騒音注意・アップグレード','Airbnbメッセージ確認・対応','カスタマメール確認'];
+    if(singleTasks.includes(task.name) && isWeekday(ni)){
+      const main=mainAM(weekIdx); const sub=subAM(weekIdx);
+      if(isAbsent(daykey,main)){
+        if(!isAbsent(daykey,sub)) return new Set([sub]);
+        return new Set(['太田']);
+      }
+    }
+    // Booking/SV（2人）：片方休みならもう1人だけ、両方休みなら太田
+    const twoTasks=['Booking確認・対応','SVメール確認・対応'];
+    if(twoTasks.includes(task.name) && isWeekday(ni)){
+      const main=mainAM(weekIdx); const sub=subAM(weekIdx);
+      const result=new Set();
+      if(!isAbsent(daykey,main)) result.add(main);
+      if(!isAbsent(daykey,sub)) result.add(sub);
+      if(result.size===0) result.add('太田');
+      return result;
+    }
+    // Booking漏れ：セン休みなら太田
+    if(task.name==='Booking漏れ確認' && isWeekday(ni)){
+      if(isAbsent(daykey,'セン')) return new Set(['太田']);
+    }
+    // 土日：ガー休みなら太田、タム休みなら太田
+    if(!isWeekday(ni)){
+      const result=new Set();
+      [...base].forEach(m=>{ if(!isAbsent(daykey,m)) result.add(m); });
+      if(result.size===0) result.add('太田');
+      return result;
+    }
+  }
+
+  if(period==='pm'){
+    // 夕方：岩田ベース → 岩田休みなら土=ガー、日=タム、平日はガー/タムをバランスよく
+    const iwaBaseTasks=['もう1泊リスト送信','Airbnbメッセージ確認・対応','カスタマメール確認・対応'];
+    if(iwaBaseTasks.includes(task.name)){
+      const result=new Set();
+      [...base].forEach(m=>{ if(!isAbsent(daykey,m)) result.add(m); });
+      if(result.size===0){
+        // 岩田不在の代替：平日は曜日でガー/タムを交互
+        const sub=ni%2===0?'ガー':'タム';
+        if(!isAbsent(daykey,sub)) result.add(sub);
+        else {
+          const other=sub==='ガー'?'タム':'ガー';
+          if(!isAbsent(daykey,other)) result.add(other);
+          else result.add('太田');
+        }
+      }
+      return result;
+    }
+    // 夕方：ガー+タム → 両方休みなら太田+本部担当者
+    const gaaTamTasks=['Booking確認・対応','SVメール確認・対応','社長直行便確認'];
+    if(gaaTamTasks.includes(task.name)){
+      const result=new Set();
+      [...base].forEach(m=>{ if(!isAbsent(daykey,m)) result.add(m); });
+      if(result.size===0) return new Set(['太田','本部担当者']);
+      return result;
+    }
+    // 夕方：太田ベース → 太田休みならセン
+    const otaTasks=['当日更新稼働率確認','SVメール対応漏れ確認（2日前まで）','全OTA/SVメール 緊急・未対応メッセージ最後確認'];
+    if(otaTasks.includes(task.name)){
+      const result=new Set();
+      [...base].forEach(m=>{ if(!isAbsent(daykey,m)) result.add(m); });
+      if(result.size===0) result.add('セン');
+      return result;
+    }
+  }
+
+  return base;
 }
 function toggleAssign(daykey,period,tidx,name,ni){
   const k=`${daykey}_${period}_${tidx}`;
