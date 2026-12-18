@@ -646,17 +646,28 @@ function getAssigned(daykey,period,tidx,ni){
       }
       return result;
     }
-    // 夕方：ガー+タム → 両方休みなら太田+セン（センいなければ本部担当者）
-    const gaaTamTasks=['Booking確認・対応','SVメール確認・対応','社長直行便確認'];
+    // 夕方：Booking/SV → ガー+タム、両方休みならセン+岩田、岩田も休みなら太田+セン
+    const gaaTamTasks=['Booking確認・対応','SVメール確認・対応'];
     if(gaaTamTasks.includes(task.name)){
       const result=new Set();
       [...base].forEach(m=>{ if(!isAbsent(daykey,m)) result.add(m); });
       if(result.size===0){
-        result.add('太田');
+        // ガー・タム両方休み → セン+岩田
         if(!isAbsent(daykey,'セン')) result.add('セン');
-        else result.add('本部担当者');
+        if(!isAbsent(daykey,'岩田')) result.add('岩田');
+        if(result.size===0){
+          if(!isAbsent(daykey,'太田')) result.add('太田');
+          result.add('本部担当者');
+        }
       }
       return result;
+    }
+    // 夕方：社長直行便 → ガー1人、ガー休みならタム、タムも休みなら太田
+    if(task.name==='社長直行便確認'){
+      if(!isAbsent(daykey,'ガー')) return new Set(['ガー']);
+      if(!isAbsent(daykey,'タム')) return new Set(['タム']);
+      if(!isAbsent(daykey,'太田')) return new Set(['太田']);
+      return new Set(['セン']);
     }
     // 夕方カスタマ：ガー/タム → 両方休みなら太田 → 太田も休みなら岩田 → 岩田も休みならセン
     if(task.name==='カスタマメール確認・対応'){
