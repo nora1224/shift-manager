@@ -591,12 +591,18 @@ function getAssigned(daykey,period,tidx,ni){
 
   if(period==='am'){
     // 午前：単独担当（もう1泊・予約コード・Airbnb・カスタマ）
-    // メインがいれば1人、休みならサブ1人、両方休みなら太田1人
+    // 2人いる日は日替わり交互、片方休みならいる方、両方休みなら太田
     const singleTasks=['もう1泊関連対応一括','予約コード発送・騒音注意・アップグレード','Airbnbメッセージ確認・対応','カスタマメール確認'];
     if(singleTasks.includes(task.name) && isWeekday(ni)){
       const main=mainAM(weekIdx); const sub=subAM(weekIdx);
-      if(!isAbsent(daykey,main)) return new Set([main]);
-      if(!isAbsent(daykey,sub)) return new Set([sub]);
+      const mainOut=isAbsent(daykey,main);
+      const subOut=isAbsent(daykey,sub);
+      if(!mainOut && !subOut){
+        // 2人いる場合：曜日（ni）が偶数=main、奇数=sub で日替わり
+        return ni%2===0 ? new Set([main]) : new Set([sub]);
+      }
+      if(!mainOut) return new Set([main]);
+      if(!subOut) return new Set([sub]);
       if(!isAbsent(daykey,'太田')) return new Set(['太田']);
       return new Set(['セン']);
     }
