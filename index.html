@@ -598,8 +598,12 @@ function getAssigned(daykey,period,tidx,ni){
       const mainOut=isAbsent(daykey,main);
       const subOut=isAbsent(daykey,sub);
       if(!mainOut && !subOut){
-        // 2人いる場合：曜日（ni）が偶数=main、奇数=sub で日替わり
-        return ni%2===0 ? new Set([main]) : new Set([sub]);
+        // 2人いる場合：週ごとに交互 + 曜日でさらに入れ替え
+        // 偶数週：月水金=嶋田、火木=小島 / 奇数週：月水金=小島、火木=嶋田
+        const weekEven = weekIdx%2===0;
+        const dayEven  = ni%2===0;
+        const useMain  = weekEven === dayEven; // 同じ偶奇ならmain、違えばsub
+        return useMain ? new Set([main]) : new Set([sub]);
       }
       if(!mainOut) return new Set([main]);
       if(!subOut) return new Set([sub]);
