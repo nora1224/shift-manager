@@ -592,23 +592,33 @@ function getAssigned(daykey,period,tidx,ni){
   if(period==='am'){
     // 午前：単独担当（もう1泊・予約コード・Airbnb・カスタマ）
     // 2人いる日は日替わり交互、片方休みならいる方、両方休みなら太田
-    const singleTasks=['もう1泊関連対応一括','予約コード発送・騒音注意・アップグレード','Airbnbメッセージ確認・対応','カスタマメール確認'];
-    if(singleTasks.includes(task.name) && isWeekday(ni)){
+    // 同じ日の中で業務グループAとBで担当を分ける
+    // グループA（もう1泊・予約コード）：その日のmainAB
+    // グループB（カスタマ・Airbnb）：その日のsubAB
+    // mainABは週+曜日で交互決定
+    const groupA=['もう1泊関連対応一括','予約コード発送・騒音注意・アップグレード'];
+    const groupB=['Airbnbメッセージ確認・対応','カスタマメール確認'];
+    if((groupA.includes(task.name)||groupB.includes(task.name)) && isWeekday(ni)){
       const main=mainAM(weekIdx); const sub=subAM(weekIdx);
       const mainOut=isAbsent(daykey,main);
       const subOut=isAbsent(daykey,sub);
-      if(!mainOut && !subOut){
-        // 2人いる場合：週ごとに交互 + 曜日でさらに入れ替え
-        // 偶数週：月水金=嶋田、火木=小島 / 奇数週：月水金=小島、火木=嶋田
-        const weekEven = weekIdx%2===0;
-        const dayEven  = ni%2===0;
-        const useMain  = weekEven === dayEven; // 同じ偶奇ならmain、違えばsub
-        return useMain ? new Set([main]) : new Set([sub]);
+      // その日のmainABを決定（週+曜日の偶奇で交互）
+      const weekEven=weekIdx%2===0;
+      const dayEven=ni%2===0;
+      const mainIsA = weekEven===dayEven; // trueならmain=A担当、false=B担当
+      const personA = mainIsA ? main : sub;  // グループA担当
+      const personB = mainIsA ? sub  : main; // グループB担当
+      if(groupA.includes(task.name)){
+        if(!isAbsent(daykey,personA)) return new Set([personA]);
+        if(!isAbsent(daykey,personB)) return new Set([personB]);
+        if(!isAbsent(daykey,'太田')) return new Set(['太田']);
+        return new Set(['セン']);
+      } else { // groupB
+        if(!isAbsent(daykey,personB)) return new Set([personB]);
+        if(!isAbsent(daykey,personA)) return new Set([personA]);
+        if(!isAbsent(daykey,'太田')) return new Set(['太田']);
+        return new Set(['セン']);
       }
-      if(!mainOut) return new Set([main]);
-      if(!subOut) return new Set([sub]);
-      if(!isAbsent(daykey,'太田')) return new Set(['太田']);
-      return new Set(['セン']);
     }
     // Booking/SV（2人）：片方休みならもう1人+セン、両方休みなら太田+セン
     const twoTasks=['Booking確認・対応','SVメール確認・対応'];
